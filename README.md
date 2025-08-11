@@ -1,1 +1,1 @@
-# Ghost-Lock
+# Ghost Lock
