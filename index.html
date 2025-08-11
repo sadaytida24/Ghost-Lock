@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Ghost Lock</title>
+<style>
+  :root{--bg:#f6f6f7;--card:#fff;--text:#111;--muted:#6b7280;--ringbg:#e5e7eb;--accent:#111;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui, -apple-system, Segoe UI, Roboto, Arial}
+  header{position:sticky;top:0;background:var(--bg);padding:12px 16px;border-bottom:1px solid #e5e7eb;z-index:10}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  h1{margin:0;font-size:20px}
+  button, .tab{cursor:pointer;border:1px solid #e5e7eb;background:#fff;border-radius:10px;padding:8px 12px}
+  .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .tabs{display:flex;gap:8px}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .grid{display:grid;grid-template-columns:1fr;gap:16px}
+  .card{background:var(--card);border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 2px 6px rgba(0,0,0,.04);padding:16px}
+  .muted{color:var(--muted)}
+  .section-title{margin:0 0 10px;font-weight:700}
+  .flex{display:flex;gap:12px;align-items:center;justify-content:space-between}
+  .kvs{display:flex;gap:16px;flex-wrap:wrap}
+  .kv{padding:8px 10px;border-radius:10px;background:#f3f4f6;border:1px solid #e5e7eb;font-size:12px}
+  .breach{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px;border:1px solid #e5e7eb;border-radius:10px}
+  .ok{color:#16a34a;font-weight:600}
+  /* Phone view simulator */
+  #app.phone{max-width:420px;margin:12px auto;padding:0;border:12px solid #111;border-radius:28px;background:var(--bg);box-shadow:0 18px 40px rgba(0,0,0,.25)}
+  #app.phone header{border-radius:16px 16px 0 0}
+  .hidden{display:none}
+  canvas{display:block}
+  /* mobile-friendly defaults */
+  @media (max-width:600px){
+    .wrap{padding:12px}
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div class="row">
+      <h1>Ghost Lock</h1>
+      <div class="row">
+        <div class="tabs" role="tablist" aria-label="Sections">
+          <button class="tab active" data-tab="home">Home</button>
+          <button class="tab" data-tab="breaches">Breaches</button>
+          <button class="tab" data-tab="coach">Coach</button>
+          <button class="tab" data-tab="settings">Settings</button>
+        </div>
+        <button id="phoneBtn">Phone View</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- HOME -->
+    <section id="home" class="grid">
+      <div class="card" style="text-align:center">
+        <div style="position:relative;width:180px;height:180px;margin:6px auto 2px">
+          <svg width="180" height="180" style="transform:rotate(-90deg)">
+            <circle cx="90" cy="90" r="78" stroke="var(--ringbg)" stroke-width="18" fill="none"/>
+            <circle id="ring" cx="90" cy="90" r="78" stroke="url(#grad)" stroke-width="18" fill="none"
+                    stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="0"/>
+            <defs>
+              <linearGradient id="grad">
+                <stop offset="0%" stop-color="#60a5fa"/>
+                <stop offset="100%" stop-color="#22c55e"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column">
+            <div id="scoreVal" style="font-size:40px;font-weight:800">72</div>
+            <div class="muted">Score</div>
+          </div>
+        </div>
+        <canvas id="spark" width="280" height="40" aria-label="score trend" style="margin:8px auto"></canvas>
+        <div class="muted" id="trend">Trend: ↑ 12% this week</div>
+        <div class="muted" id="why">Why: Disabled precise location for 4 apps</div>
+      </div>
+
+      <div class="card">
+        <div class="flex">
+          <div>
+            <div id="lockLabel" style="font-weight:700">Lockdown: OFF</div>
+            <div class="muted" style="font-size:14px">One-tap preset (Focus + settings + DNS). Auto-restore.</div>
+          </div>
+          <button id="lockBtn" class="primary">Enable</button>
+        </div>
+        <div style="margin-top:12px">
+          <div class="section-title">Presets</div>
+          <div class="kvs">
+            <button class="kv" onclick="applyPreset('Travel')">✈️ Travel</button>
+            <button class="kv" onclick="applyPreset('Public Wi-Fi')">🌐 Public Wi-Fi</button>
+            <button class="kv" onclick="applyPreset('Sleep')">😴 Sleep</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card flex">
+        <div class="row" style="gap:8px">
+          <span>🛡️</span>
+          <div>Breach monitor active: <b id="unresolved">1</b> unresolved</div>
+        </div>
+        <div class="row" style="gap:8px">
+          <button onclick="toggleBreaches()">View</button>
+          <button class="primary" onclick="checkBreaches()">Check Now</button>
+        </div>
+      </div>
+
+      <div id="breachList" class="card hidden"></div>
+
+      <div class="card" style="text-align:center">
+        <div class="section-title">Why Ghost Lock is different</div>
+        <div class="muted" style="font-size:14px">
+          Score + coaching at the center; one-tap presets; breach checks—together.
+        </div>
+      </div>
+    </section>
+
+    <!-- BREACHES -->
+    <section id="breaches" class="grid hidden">
+      <div class="card">
+        <div class="section-title">Breach Monitor</div>
+        <p class="muted" style="margin-top:0">Resolve items to improve your score.</p>
+        <div id="breachList2" class="grid"></div>
+        <div class="flex" style="margin-top:12px">
+          <button onclick="checkBreaches()">Check Now</button>
+          <button class="primary" onclick="resolveAll()">Resolve All</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- COACH -->
+    <section id="coach" class="grid hidden">
+      <div class="card">
+        <div class="section-title">Weekly Coaching</div>
+        <div id="coachTitle" style="font-weight:700">Review Camera Access</div>
+        <div id="coachAction" class="muted" style="margin:6px 0 12px">
+          Settings → Privacy → Camera → Toggle off for unused apps.
+        </div>
+        <button class="primary" onclick="completeTip()">Mark Done</button>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings" class="grid hidden">
+      <div class="card">
+        <div class="section-title">Export & Reset</div>
+        <div class="row">
+          <button onclick="exportReport()" class="primary">Export Privacy Report</button>
+          <button onclick="resetAll()">Reset State</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ---------- App State (persisted) ---------- */
+const state = JSON.parse(localStorage.getItem("ghostlock")||"null") || {
+  score:72,
+  history:[64,66,68,71,72],
+  reason:"Disabled precise location for 4 apps",
+  lockdown:false,
+  breaches:[
+    {id:"1", source:"OldForum.com", date:"2025-04-10", resolved:true},
+    {id:"2", source:"ShoppingSite.io", date:"2025-08-01", resolved:false}
+  ],
+  tipIndex:0
+};
+const tips = [
+  {t:"Review Camera Access", a:"Settings → Privacy → Camera → Toggle off for unused apps."},
+  {t:"Disable Precise Location", a:"For non-maps apps, switch to ‘While Using’ and disable ‘Precise’."},
+  {t:"Mail Privacy Protection", a:"Enable to hide IP and block trackers in emails."}
+];
+
+function save(){ localStorage.setItem("ghostlock", JSON.stringify(state)); }
+
+/* ---------- UI helpers ---------- */
+const $ = sel => document.querySelector(sel);
+function setTab(id){
+  document.querySelectorAll('.tab').forEach(b=>{
+    const on = b.dataset.tab===id; b.classList.toggle('active', on);
+  });
+  document.querySelectorAll('section').forEach(s=>s.classList.add('hidden'));
+  $('#'+id).classList.remove('hidden');
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+
+$('#phoneBtn').onclick=()=>{
+  const app = document.getElementById('app');
+  app.classList.toggle('phone');
+  $('#phoneBtn').textContent = app.classList.contains('phone') ? "Desktop View" : "Phone View";
+};
+
+/* ---------- Score visuals ---------- */
+const ring = document.getElementById('ring');
+const scoreEl = document.getElementById('scoreVal');
+const whyEl = document.getElementById('why');
+const trendEl = document.getElementById('trend');
+const CIRC = 2*Math.PI*78;
+
+function drawRing(){
+  const offset = CIRC - (state.score/100)*CIRC;
+  ring.style.strokeDasharray = CIRC;
+  ring.style.strokeDashoffset = offset;
+  scoreEl.textContent = state.score;
+  whyEl.textContent = "Why: " + state.reason;
+  const last2 = state.history.slice(-2);
+  const t = (last2[1]-last2[0])/10;
+  trendEl.textContent = `Trend: ${t>=0?"↑":"↓"} ${Math.abs(Math.round(t*100))}% this week`;
+}
+
+function drawSpark(){
+  const c = document.getElementById('spark');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  const vals = state.history.slice(-20);
+  const max = 100, min = 0;
+  const pad=6, w=c.width-2*pad, h=c.height-2*pad;
+  ctx.strokeStyle = "#9ca3af"; ctx.lineWidth=2; ctx.beginPath();
+  vals.forEach((v,i)=>{
+    const x = pad + (i/(vals.length-1))*w;
+    const y = pad + (1-(v-min)/(max-min))*h;
+    i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+  });
+  ctx.stroke();
+}
+
+/* ---------- Lockdown + Presets ---------- */
+const lockLabel = document.getElementById('lockLabel');
+const lockBtn = document.getElementById('lockBtn');
+function renderLock(){
+  lockLabel.textContent = "Lockdown: " + (state.lockdown? "ON":"OFF");
+  lockBtn.textContent = state.lockdown? "Disable":"Enable";
+  lockBtn.classList.toggle('primary', !state.lockdown);
+}
+lockBtn.onclick=()=>{ state.lockdown=!state.lockdown; save(); renderLock(); };
+
+function applyPreset(name){
+  const bumps = { "Travel": +2, "Public Wi-Fi": +1, "Sleep": +1 };
+  state.lockdown = true;
+  state.score = Math.min(100, state.score + (bumps[name]||0));
+  state.history.push(state.score);
+  state.reason = `Applied preset: ${name}`;
+  save(); renderAll();
+}
+
+/* ---------- Breaches ---------- */
+function unresolvedCount(){ return state.breaches.filter(b=>!b.resolved).length; }
+function renderBreaches(){
+  document.getElementById('unresolved').textContent = unresolvedCount();
+  const listHTML = state.breaches.map(b => `
+    <div class="breach">
+      <div>
+        <div><b>${b.source}</b></div>
+        <div class="muted" style="font-size:12px">${new Date(b.date).toDateString()}</div>
+      </div>
+      ${b.resolved ? `<span class="ok">Resolved ✅</span>` :
+      `<button onclick="resolveBreach('${b.id}')">Mark resolved</button>`}
+    </div>`).join("");
+  document.getElementById('breachList').innerHTML = listHTML;
+  document.getElementById('breachList2').innerHTML = listHTML;
+}
+function toggleBreaches(){
+  document.getElementById('breachList').classList.toggle('hidden');
+}
+function resolveBreach(id){
+  const i = state.breaches.findIndex(b=>b.id===id);
+  if(i>=0){ state.breaches[i].resolved = true; state.score=Math.min(100,state.score+1);
+    state.history.push(state.score); state.reason = "Resolved breach: " + state.breaches[i].source;
+    save(); renderAll();
+  }
+}
+function resolveAll(){
+  state.breaches.forEach(b=>b.resolved=true);
+  state.score = Math.min(100, state.score+2);
+  state.history.push(state.score);
+  state.reason = "Resolved all breaches";
+  save(); renderAll();
+}
+function checkBreaches(){
+  // fake new breach 50% of the time
+  if(Math.random()<0.5){
+    const id = String(Date.now());
+    const sources = ["NewsForum.net","TravelDeals.app","GameHub.io","PhotoSync.cc"];
+    const src = sources[Math.floor(Math.random()*sources.length)];
+    state.breaches.push({id, source:src, date:new Date().toISOString().slice(0,10), resolved:false});
+    state.reason="New breach detected: "+src; state.history.push(state.score);
+  }else{
+    state.reason="No new breaches found";
+  }
+  save(); renderAll();
+}
+
+/* ---------- Coaching ---------- */
+function renderTip(){
+  const tip = tips[state.tipIndex % tips.length];
+  document.getElementById('coachTitle').textContent = tip.t;
+  document.getElementById('coachAction').textContent = tip.a;
+}
+function completeTip(){
+  state.score = Math.min(100, state.score+1);
+  state.history.push(state.score);
+  state.reason = "Completed coach task: " + tips[state.tipIndex % tips.length].t;
+  state.tipIndex++;
+  save(); renderAll();
+}
+
+/* ---------- Export / Reset ---------- */
+function exportReport(){
+  const data = JSON.stringify(state,null,2);
+  const blob = new Blob([data],{type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download="ghostlock-report.json"; a.click();
+  URL.revokeObjectURL(url);
+}
+function resetAll(){
+  localStorage.removeItem("ghostlock"); location.reload();
+}
+
+/* ---------- Auto drift + initial render ---------- */
+setInterval(()=>{
+  const delta=[-1,0,1][Math.floor(Math.random()*3)];
+  if(delta!==0){
+    state.score = Math.max(0, Math.min(100, state.score + delta));
+    state.history.push(state.score);
+    state.reason = delta>0 ? "Background app activity reduced" : "New app requested location";
+    save(); renderAll();
+  }
+}, 9000);
+
+function renderAll(){ drawRing(); drawSpark(); renderLock(); renderBreaches(); renderTip(); }
+renderAll();
+</script>
+</body>
+</html>
